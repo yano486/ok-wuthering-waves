@@ -1,8 +1,8 @@
 <div align="center">
   <h1 align="center">
-    <img src="icons/icon.png" width="200" alt="ok-ww logo"/>
+    <img src="icons/icon.png" width="200" alt="Genshin logo"/>
     <br/>
-    ok-ww
+    Genshin
   </h1>
 
   <p>
@@ -22,7 +22,7 @@
 
 </div>
 
-<p align="center"><strong>官方网站：</strong> <a href="https://ok-script.com/ok-ww">https://ok-script.com/ok-ww</a></p>
+<p align="center"><strong>官方网站：</strong> <a href="https://github.com/yano486/ok-wuthering-waves/releases">https://github.com/yano486/ok-wuthering-waves/releases</a></p>
 
 ### [English](docs/en/index.md) | 中文说明 | [繁體中文](docs/zh-TW/index.md) | [日本語](docs/ja/index.md)
 
@@ -55,7 +55,7 @@
 
 1. 在游戏中打开索拉指南的“素材获取”。
 2. 选择“培养目标”，并设置所需的培养数量。
-3. 返回大世界，在 ok-ww 的“手动任务”中运行“刷共鸣者材料”。
+3. 返回大世界，在 Genshin 的“手动任务”中运行“刷共鸣者材料”。
 
 任务先清理培养目标“声骸培养”中的梦魇聚落（不消耗体力），再依次刷取“共鸣者突破材料”和“技能升级材料”两行，已满足的行跳过。材料行都已满足或本周次数用尽后，剩余结晶波片用于刷“声骸培养”中的无音区。“声骸套装无音区”“声骸套装梦魇聚落”两个开关默认开启。日常任务的“刷什么”可选“培养目标”，按本任务的设置刷取。“共鸣者突破材料”和“技能升级材料”两个开关默认开启，可关闭不需要的行。技能升级材料每周只能领取 3 次奖励；本周次数为 0 时跳过该行，刷取中用尽则结束该行。领取后读取物品详情的实际库存，逐项显示缺口。需求满足或当前结晶波片不足 60 点时，任务退出副本。任务不补充体力，也不使用双倍领取。支持简体中文游戏界面和 16:9 分辨率。
 
@@ -72,10 +72,10 @@
     *   建议关闭显卡滤镜，例如 RTX HDR、RTX 动态亮丽（RTX Dynamic Vibrance）、AMD 锐化等。
     *   使用游戏默认的亮度设置。
     *   关闭任何在游戏画面上显示信息的叠加层（如 MSI Afterburner、Fraps 等显示的帧率）。
-3.  **自定义按键**：如果您修改了游戏内的默认按键，请务必在 `ok-ww` 的设置中进行同步配置。仅支持设置中列出的按键。
-4.  **软件版本**：检查并确保您使用的是最新版本的 `ok-ww`。
+3.  **自定义按键**：如果您修改了游戏内的默认按键，请务必在 `Genshin` 的设置中进行同步配置。仅支持设置中列出的按键。
+4.  **软件版本**：检查并确保您使用的是最新版本的 `Genshin`。
 5.  **游戏性能**：请确保游戏能稳定在 **60 FPS** 运行。如果帧率不稳定，请尝试降低游戏画质或分辨率。
-6.  **游戏断线**：在 `ok-ww` 设置中开启“启动后关闭启动器”，确保启动器进程未在运行；或者使用源码运行。
+6.  **游戏断线**：在 `Genshin` 设置中开启“启动后关闭启动器”，确保启动器进程未在运行；或者使用源码运行。
 7.  **OpenVINO 报错**：如果遇到 `0x000005` 报错，并且使用的是带 NPU 的 Intel CPU，请更新至 Intel 最新的 NPU 驱动。
 8.  **寻求帮助**：如果以上步骤都无法解决您的问题，请通过 Discord 提交详细的错误报告。
 9.  **关闭自动奔跑**：游戏设置里关闭自动奔跑。
@@ -101,7 +101,7 @@
 | [improve-team](.agents/skills/improve-team/SKILL.md) | 根据队伍评估结果提出并验证角色自动战斗改进。 |
 | [ok-script-develop](.agents/skills/ok-script-develop/SKILL.md) | 使用 ok-script 开发和验证游戏自动化功能。 |
 | [ok-script-tasks](.agents/skills/ok-script-tasks/SKILL.md) | 创建、修改或审查自动化任务。 |
-| [ok-ww-characters](.agents/skills/ok-ww-characters/SKILL.md) | 开发、审查和测试角色自动战斗逻辑。 |
+| [Genshin character skills](.agents/skills/ok-ww-characters/SKILL.md) | 开发、审查和测试角色自动战斗逻辑。 |
 | [ok-script-i18n](.agents/skills/ok-script-i18n/SKILL.md) | 添加、同步和编译任务界面翻译。 |
 | [pr-review](.agents/skills/pr-review/SKILL.md) | 审查或合并本项目的 GitHub PR。 |
 | [deploy](.agents/skills/deploy/SKILL.md) | 提交已完成的修改，创建版本标签并发布。 |
@@ -139,7 +139,7 @@
 
 ## 💬 加入我们
 
-*   **社区 (QQ 群 / QQ 频道)**: [点击查看](https://ok-script.com/community/?project=ok-ww)
+*   **社区 (QQ 群 / QQ 频道)**: [点击查看](https://discord.gg/vVyCatEBgA)
 *   **开发者群**: `926858895` ( **注意**: 此群仅面向有开发能力、希望参与贡献的开发者，入群前请确保您已能够从源码成功运行项目。)
 *   **Discord**: [点击加入](https://discord.gg/vVyCatEBgA)
 

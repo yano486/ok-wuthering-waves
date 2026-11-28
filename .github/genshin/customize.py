@@ -14,7 +14,13 @@ import zipfile
 
 APP_NAME = 'Genshin'
 REPOSITORY = 'https://github.com/yano486/ok-wuthering-waves'
-REVISION = 1
+REVISION = 2
+
+
+def _rebrand_visible_text(text, replacements):
+    for old, new in replacements:
+        text = text.replace(old, new)
+    return text
 
 
 def _offset(text, line, column):
@@ -77,13 +83,19 @@ def customize(root, version=None):
     replacements = [(_dict_value(config, key), value) for key, value in values.items()]
     links = _dict_value(config, 'links')
     github_links = []
+    faq_links = []
     for node in ast.walk(links):
         if isinstance(node, ast.Dict):
-            github_links.extend((value, REPOSITORY) for key, value in zip(node.keys, node.values)
-                                if isinstance(key, ast.Constant) and key.value == 'github')
+            for key, value in zip(node.keys, node.values):
+                if not isinstance(key, ast.Constant):
+                    continue
+                if key.value == 'github':
+                    github_links.append((value, REPOSITORY))
+                elif key.value == 'faq':
+                    faq_links.append((value, f'{REPOSITORY}/releases'))
     if not github_links:
         raise ValueError('Expected application github links; upstream schema changed')
-    replacements.extend(github_links)
+    replacements.extend(github_links + faq_links)
     if version is not None:
         if not re.fullmatch(r'Genshin-v\d+\.\d+\.\d+\.\d+', version):
             raise ValueError(f'Invalid Genshin version: {version}')
@@ -135,6 +147,38 @@ def customize(root, version=None):
     if 'genshin_identity.py' not in entries:
         entries.append('genshin_identity.py')
     changes[path] = '\n'.join(entries) + '\n'
+
+    visible_files = {
+        'README.md': (
+            ('https://ok-script.com/ok-ww', f'{REPOSITORY}/releases'),
+            ('https://ok-script.com/community/?project=ok-ww', 'https://discord.gg/vVyCatEBgA'),
+            ('alt="ok-ww logo"', 'alt="Genshin logo"'),
+            ('\n    ok-ww\n', '\n    Genshin\n'),
+            ('在 ok-ww 的', '在 Genshin 的'),
+            ('`ok-ww` 的', '`Genshin` 的'),
+            ('最新的 `ok-ww`', '最新的 `Genshin`'),
+            ('最新版本的 `ok-ww`', '最新版本的 `Genshin`'),
+            ('在 `ok-ww` 设置', '在 `Genshin` 设置'),
+            ('[ok-ww-characters]', '[Genshin character skills]'),
+        ),
+        'src/char/BaseChar.py': (
+            ('ok-ww settings', 'Genshin settings'),
+        ),
+        'src/task/EnhanceEchoTask.py': (
+            ('游戏与okww语言', '游戏与Genshin语言'),
+        ),
+        'src/task/FiveToOneTask.py': (
+            ('游戏与okww语言', '游戏与Genshin语言'),
+        ),
+    }
+    for name, replacements in visible_files.items():
+        path = root / name
+        if path.exists():
+            changes[path] = _rebrand_visible_text(path.read_text(encoding='utf-8'), replacements)
+
+    for path in sorted(root.glob('CHANGELOG*.md')):
+        text = path.read_text(encoding='utf-8')
+        changes[path] = re.sub(r'(?i)ok[-_ ]?ww', APP_NAME, text)
 
     # Validate every input before writing, so upstream schema drift cannot leave
     # a partially customized application.

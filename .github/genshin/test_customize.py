@@ -58,6 +58,11 @@ profiles:
             'LICENSE.txt': 'Copyright ok-oldking\nGNU AFFERO GENERAL PUBLIC LICENSE\n',
             'genshin_identity.py': 'def install_identity():\n    return None\n',
             'GENSHIN.md': 'Genshin portable build\n',
+            'README.md': '<img alt="ok-ww logo">\n    ok-ww\nhttps://ok-script.com/ok-ww\n在 ok-ww 的设置中使用最新版本的 `ok-ww`。在 `ok-ww` 设置中继续操作。\n[ok-ww-characters](.agents/skills/ok-ww-characters/SKILL.md)\nhttps://ok-script.com/community/?project=ok-ww\n',
+            'CHANGELOG.md': '- ok-ww update\n',
+            'src/char/BaseChar.py': "message = 'ok-ww settings'\n",
+            'src/task/EnhanceEchoTask.py': "message = '游戏与okww语言'\n",
+            'src/task/FiveToOneTask.py': "message = '游戏与okww语言'\n",
             'src/__init__.py': '',
             'assets/template.txt': 'game template',
             'icons/icon.png': 'icon fixture',
@@ -83,7 +88,21 @@ profiles:
         self.assertEqual(config['update_pyappify'], {})
         self.assertEqual(namespace['version'], 'Genshin-v3.8.18.1')
         self.assertEqual(config['links']['default']['github'], 'https://github.com/yano486/ok-wuthering-waves')
+        self.assertEqual(config['links']['default']['faq'], 'https://github.com/yano486/ok-wuthering-waves/releases')
         self.assertIn('author="ok-oldking"', (self.root / 'setup.py').read_text())
+        readme = (self.root / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('Genshin', readme)
+        self.assertNotIn('alt="ok-ww logo"', readme)
+        self.assertNotIn('\n    ok-ww\n', readme)
+        self.assertNotIn('在 ok-ww 的', readme)
+        self.assertNotIn('`ok-ww` 的', readme)
+        self.assertNotIn('最新版本的 `ok-ww`', readme)
+        self.assertNotIn('在 `ok-ww` 设置', readme)
+        self.assertNotIn('project=ok-ww', readme)
+        self.assertNotIn('ok-ww', (self.root / 'CHANGELOG.md').read_text(encoding='utf-8'))
+        self.assertNotIn('okww', (self.root / 'src/task/EnhanceEchoTask.py').read_text(encoding='utf-8'))
+        self.assertNotIn('okww', (self.root / 'src/task/FiveToOneTask.py').read_text(encoding='utf-8'))
+        self.assertNotIn('ok-ww', (self.root / 'src/char/BaseChar.py').read_text(encoding='utf-8'))
 
     def test_running_customizer_twice_is_idempotent(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')

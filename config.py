@@ -8,7 +8,7 @@ from src.game_launcher import get_game_launch_arguments
 from src.task.process_feature import process_feature
 from src.task.task_icons import task_icon
 
-version = "dev"
+version = 'Genshin-v3.8.18.2'
 
 
 def _find_most_recently_run_pc_exe():
@@ -255,12 +255,12 @@ config = {
         'default': {
             'github': 'https://github.com/yano486/ok-wuthering-waves',
             'discord': 'https://discord.gg/vVyCatEBgA',
-            'faq': 'https://ok-script.com/ok-ww/'
+            'faq': 'https://github.com/yano486/ok-wuthering-waves/releases'
         },
         'zh_CN': {
             'github': 'https://github.com/yano486/ok-wuthering-waves',
             'discord': 'https://discord.gg/vVyCatEBgA',
-            'faq': 'https://ok-script.com/ok-ww',
+            'faq': 'https://github.com/yano486/ok-wuthering-waves/releases',
         },
     },
     'about': """
