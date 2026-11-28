@@ -236,7 +236,7 @@ def finish(distribution, destination, version=None):
     checksums, reports = [], {}
     for archive in archives:
         with tempfile.TemporaryDirectory(prefix='Genshin-package-') as directory:
-            unpacked = Path(directory)
+            unpacked = Path(directory).resolve()
             with zipfile.ZipFile(archive) as source:
                 for item in source.infolist():
                     if not (unpacked / item.filename).resolve().is_relative_to(unpacked):

@@ -1,7 +1,10 @@
 import importlib.util
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
 
 
 SCRIPT = Path(__file__).with_name('customize.py')
@@ -167,6 +170,47 @@ profiles:
         release = self.release_fixture()
         release['assets'][0]['state'] = 'starter'
         self.assertFalse(self.customizer.release_complete(release, 'Genshin-v3.8.18.1'))
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows junction-path regression')
+    def test_finishing_accepts_a_windows_temporary_directory_alias(self):
+        import _winapi
+
+        physical = self.root / 'physical'
+        physical.mkdir()
+        alias = self.root / 'alias'
+        _winapi.CreateJunction(str(physical), str(alias))
+        self.addCleanup(alias.rmdir)
+        distribution = self.root / 'distribution'
+        distribution.mkdir()
+        archive = distribution / 'Genshin-fixture.zip'
+        with zipfile.ZipFile(archive, 'w') as package:
+            package.writestr('Genshin/Genshin.cmd', 'start "" "%~dp0data\\apps\\Genshin\\python\\pythonw.exe" main.py %*\n')
+            package.writestr('Genshin/data/apps/Genshin/python/pythonw.exe', b'interpreter fixture')
+            package.writestr('Genshin/data/apps/Genshin/working/main.py', '')
+
+        def successful_smoke(command, **kwargs):
+            self.assertEqual(Path(command[0]).name, 'Genshin.exe')
+            self.assertTrue(kwargs['check'])
+            Path(command[-1]).write_text('{}', encoding='utf-8')
+
+        with patch.object(self.customizer.tempfile, 'TemporaryDirectory') as temporary:
+            temporary.return_value.__enter__.return_value = str(alias)
+            with patch.object(self.customizer.subprocess, 'run', side_effect=successful_smoke):
+                try:
+                    self.customizer.finish(distribution, self.root / 'finished')
+                except ValueError as error:
+                    self.fail(f'A safe ZIP entry was rejected through a Windows directory alias: {error}')
+        with zipfile.ZipFile(self.root / 'finished' / archive.name) as package:
+            self.assertEqual(package.read('Genshin/data/apps/Genshin/python/Genshin.exe'), b'interpreter fixture')
+            self.assertIn(b'\\python\\Genshin.exe', package.read('Genshin/Genshin.cmd'))
+
+    def test_finishing_still_rejects_a_real_zip_directory_escape(self):
+        distribution = self.root / 'distribution'
+        distribution.mkdir()
+        with zipfile.ZipFile(distribution / 'Genshin-unsafe.zip', 'w') as package:
+            package.writestr('../outside.txt', 'must not be extracted')
+        with self.assertRaisesRegex(ValueError, 'escapes extraction directory'):
+            self.customizer.finish(distribution, self.root / 'finished')
 
 
 if __name__ == '__main__':
