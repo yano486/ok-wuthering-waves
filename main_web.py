@@ -1,4 +1,7 @@
 if __name__ == "__main__":
+    from genshin_identity import install_identity
+
+    install_identity()
     from config import config
     from ok import OK
 

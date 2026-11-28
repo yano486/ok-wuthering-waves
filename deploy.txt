@@ -2,7 +2,7 @@ src
 ok
 config.py
 main.py
-ok-ww.exe
+Genshin.exe
 readme
 README.md
 assets
@@ -18,3 +18,4 @@ CHANGELOG.zh-TW.md
 CHANGELOG.es.md
 CHANGELOG.ja.md
 CHANGELOG.ko.md
+genshin_identity.py

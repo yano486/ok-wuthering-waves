@@ -1,6 +1,9 @@
 """Open the PyAppify update manager for this checkout."""
 
 if __name__ == '__main__':
+    from genshin_identity import install_identity
+
+    install_identity()
     import sys
     from pathlib import Path
 
