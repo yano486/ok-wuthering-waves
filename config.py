@@ -8,7 +8,7 @@ from src.game_launcher import get_game_launch_arguments
 from src.task.process_feature import process_feature
 from src.task.task_icons import task_icon
 
-version = 'Genshin-v3.8.18.3'
+version = 'Genshin-v3.8.19.3'
 
 
 def _find_most_recently_run_pc_exe():
