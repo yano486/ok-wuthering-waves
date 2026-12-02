@@ -146,6 +146,14 @@ jobs:
           python .github/genshin/customize.py stage --destination "$env:RUNNER_TEMP/Genshin-source"
           if ($LASTEXITCODE -ne 0) { throw 'Could not stage deployable source files.' }
 
+      - name: Prepare the deployment-only update source
+        if: steps.upstream.outputs.needed == 'true'
+        env:
+          CUSTOM_TAG: ${{ steps.upstream.outputs.tag }}
+        run: |
+          python .github/genshin/customize.py update-source --deployment "$env:RUNNER_TEMP/Genshin-source" --destination "$env:RUNNER_TEMP/Genshin-update-source" --version "$env:CUSTOM_TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the portable update source.' }
+
       - name: Check out pinned upstream packager
         if: steps.upstream.outputs.needed == 'true'
         uses: actions/checkout@v4
@@ -179,7 +187,7 @@ jobs:
         env:
           CUSTOM_TAG: ${{ steps.upstream.outputs.tag }}
         run: |
-          python .github/genshin/customize.py finish --distribution "$env:RUNNER_TEMP/Genshin-source/pyappify_dist" --destination "$env:RUNNER_TEMP/Genshin-release" --version "$env:CUSTOM_TAG" --source-root "$env:GITHUB_WORKSPACE"
+          python .github/genshin/customize.py finish --distribution "$env:RUNNER_TEMP/Genshin-source/pyappify_dist" --destination "$env:RUNNER_TEMP/Genshin-release" --version "$env:CUSTOM_TAG" --source-root "$env:RUNNER_TEMP/Genshin-update-source"
           if ($LASTEXITCODE -ne 0) { throw 'Final package validation failed.' }
 
       - name: Retain packages for diagnosing a validation failure
@@ -211,14 +219,17 @@ jobs:
         run: |
           git diff --quiet
           if ($LASTEXITCODE -ne 0) { throw 'The build unexpectedly modified tracked source files.' }
+          $sourceCommit = & git rev-parse HEAD
+          $updateSource = "$env:RUNNER_TEMP/Genshin-update-source"
+          $updateCommit = & git -C "$updateSource" rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the tested portable update commit.' }
           git show-ref --verify --quiet "refs/tags/$env:CUSTOM_TAG"
           if ($LASTEXITCODE -eq 0) {
             $existing = & git rev-parse "$env:CUSTOM_TAG^{commit}"
-            $current = & git rev-parse HEAD
-            if ($existing -ne $current) { throw 'Custom tag already exists at a different commit; increase REVISION.' }
+            if ($existing -ne $updateCommit) { throw 'Custom tag already exists at a different commit; increase REVISION.' }
           } else {
-            git tag "$env:CUSTOM_TAG"
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create the custom release tag.' }
+            git fetch --no-tags "$updateSource" "refs/tags/$env:CUSTOM_TAG`:refs/tags/$env:CUSTOM_TAG"
+            if ($LASTEXITCODE -ne 0) { throw 'Could not import the tested portable update tag.' }
           }
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --atomic origin 'HEAD:refs/heads/master' "refs/tags/$env:CUSTOM_TAG"
           if ($LASTEXITCODE -ne 0) { throw 'Source/tag push failed; no release will be created.' }
@@ -234,6 +245,8 @@ jobs:
           包含 SHA256SUMS.txt 和 build-verification.json。构建测试不等同于真实游戏内验证。
 
           上游来源：https://github.com/ok-oldking/ok-wuthering-waves/releases/tag/$env:UPSTREAM_TAG
+          完整测试源码：https://github.com/$env:GITHUB_REPOSITORY/commit/$sourceCommit
+          本 Release 标签保存部署文件的更新快照，完整源码和测试仍保留在 master。
           许可证与原作者署名随包保留。
           "@
           $notes | Set-Content "$env:RUNNER_TEMP/Genshin-notes.md" -Encoding utf8

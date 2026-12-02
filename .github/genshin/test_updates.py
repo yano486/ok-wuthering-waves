@@ -125,6 +125,20 @@ class PortableUpdateTests(unittest.TestCase):
         self.assertEqual((self.working / 'pyappify.yml').read_bytes(), (self.source / 'pyappify.yml').read_bytes())
         self.assertEqual(self.git('-C', str(self.environment / 'repo'), 'remote', 'get-url', 'origin'), 'https://github.com/yano486/ok-wuthering-waves.git')
 
+    def test_update_snapshot_contains_only_deployed_files_and_is_repeatable(self):
+        spec = importlib.util.spec_from_file_location('genshin_snapshot_test', ROOT / '.github/genshin/customize.py')
+        customizer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(customizer)
+        self.assertTrue(hasattr(customizer, 'prepare_update_source'), 'A deployment-only update snapshot is missing')
+        (self.source / 'development-only.bin').write_bytes(b'do not ship')
+        snapshots = [self.base / 'snapshot-one', self.base / 'snapshot-two']
+        for snapshot in snapshots:
+            customizer.prepare_update_source(self.working, snapshot, self.source, 'Genshin-v3.8.18.3')
+            self.assertEqual(self.git('-C', str(snapshot), 'ls-tree', '-r', '--name-only', 'HEAD'), 'main.py\npyappify.yml')
+            self.assertIn(self.git('-C', str(self.source), 'rev-parse', 'HEAD'), self.git('-C', str(snapshot), 'log', '-1', '--format=%B'))
+            self.assertEqual(self.git('-C', str(snapshot), 'tag', '--list'), 'Genshin-v3.8.18.3')
+        self.assertEqual(self.git('-C', str(snapshots[0]), 'rev-parse', 'HEAD'), self.git('-C', str(snapshots[1]), 'rev-parse', 'HEAD'))
+
     def test_relaunch_version_is_read_from_updated_repository(self):
         self.prepare()
         self.write_version('Genshin-v3.8.19.3', 'second')

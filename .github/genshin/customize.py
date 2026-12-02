@@ -230,6 +230,32 @@ def rename_launch_command(text):
     return result
 
 
+def prepare_update_source(deployment, destination, source, version):
+    """Make a reproducible release commit containing only the tested deploy files."""
+    deployment, destination, source = Path(deployment).resolve(), Path(destination).resolve(), Path(source).resolve()
+    if destination.is_relative_to(deployment):
+        raise ValueError('The update snapshot must be outside the deployment directory')
+    if not re.fullmatch(r'Genshin-v\d+\.\d+\.\d+\.\d+', version):
+        raise ValueError(f'Invalid Genshin version: {version}')
+    commit = subprocess.run(['git', '-C', str(source), 'rev-parse', 'HEAD'],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    date = subprocess.run(['git', '-C', str(source), 'show', '-s', '--format=%cI', 'HEAD'],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    shutil.copytree(deployment, destination)
+    environment = os.environ.copy()
+    environment.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+    for arguments in (
+        ['init'],
+        ['config', 'core.autocrlf', 'false'],
+        ['add', '.'],
+        ['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+         'commit', '-m', f'{version}\n\nTested source: {REPOSITORY}/commit/{commit}'],
+        ['tag', version],
+    ):
+        subprocess.run(['git', '-C', str(destination), *arguments], env=environment,
+                       capture_output=True, text=True, check=True)
+
+
 def prepare_portable_updates(environment, command, source, version):
     """Keep the built runtime, adding the tested source repo for future updates."""
     spec = importlib.util.spec_from_file_location('genshin_package_updates', source / 'genshin_updates.py')
@@ -385,6 +411,11 @@ def main():
     prepare = commands.add_parser('stage')
     prepare.add_argument('--root', type=Path, default=Path('.'))
     prepare.add_argument('--destination', type=Path, required=True)
+    snapshot = commands.add_parser('update-source')
+    snapshot.add_argument('--deployment', type=Path, required=True)
+    snapshot.add_argument('--destination', type=Path, required=True)
+    snapshot.add_argument('--root', type=Path, default=Path('.'))
+    snapshot.add_argument('--version', required=True)
     complete = commands.add_parser('finish')
     complete.add_argument('--distribution', type=Path, required=True)
     complete.add_argument('--destination', type=Path, required=True)
@@ -398,6 +429,8 @@ def main():
         customize(args.root, args.version)
     elif args.command == 'stage':
         stage(args.root, args.destination)
+    elif args.command == 'update-source':
+        prepare_update_source(args.deployment, args.destination, args.root, args.version)
     elif args.command == 'finish':
         finish(args.distribution, args.destination, args.version, args.source_root)
     else:
