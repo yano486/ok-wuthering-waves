@@ -12,7 +12,9 @@
 
 从本仓库的 Releases 下载 `Genshin-*.zip`，解压到独立目录后运行 `Genshin.cmd`。保留完整目录结构。China 与 Global 延续上游配置名称，均属于本 Fork 的离线便携包。
 
-更新统一下载本仓库的新包；便携包禁用在线源码更新和上游启动器自更新，避免覆盖定制。需要迁移设置时，先退出旧版，再复制原 `data/apps/Genshin/working/configs` 目录中的个人配置；不要把账号配置提交到 Git。
+从定制修订号 `.3` 开始，便携包带有更新仓库，可在应用内“检查更新”并安装新版。更新源仅为本仓库，版本列表仅包含支持在线更新的 `Genshin-*` 定制标签；上游启动器自更新仍关闭。启动时从实际更新仓库读取版本号，更新保留未跟踪的个人配置。
+
+`.1` / `.2` 便携包缺少更新仓库，需要先下载 `.3` 或更新版本的 ZIP。退出旧版，解压到新目录，再复制原 `data/apps/Genshin/working/configs` 目录中的个人配置；不要把账号配置提交到 Git。后续可使用应用内更新。更新失败时，PyAppify 会尝试回退源码；仍建议在升级前备份个人配置。
 
 ## 自动化
 
@@ -21,14 +23,14 @@
 1. 合并对应上游标签，保留本 Fork 的工作流目录，不自动解决源码合并冲突。
 2. 重新应用并检查改名规则，运行定制测试和上游测试。
 3. 使用固定版本的上游 PyAppify 打包器，从已检查的本地源码构建。
-4. 在生成包中验证实际 Python 进程名、Python 线程名和 Windows 原生线程描述，生成 SHA-256 校验文件。
+4. 为生成包补齐经过测试的源码更新仓库，验证实际 Python 进程名、Python 线程名、Windows 原生线程描述以及更新仓库和版本识别，生成 SHA-256 校验文件。
 5. 仅构建与校验成功后推送源码、创建独立标签并发布 Release。定制标签形如 `Genshin-v3.8.18.1`，末位为定制规则修订号，不覆盖上游已有标签。
 
 出现合并冲突、上游配置结构改变、测试失败、依赖下载失败或编译失败时，工作流停止，不发布半成品。GitHub 的定时调度可能延迟，长期没有仓库活动时也可能停用；可在 Actions 页面手动运行。
 
 ## 维护
 
-改名规则位于 `.github/genshin/customize.py`，运行时标识位于 `genshin_identity.py`。调整定制规则后增加 `REVISION`，再手动运行工作流。
+改名规则位于 `.github/genshin/customize.py`，运行时标识位于 `genshin_identity.py`，便携包更新集成位于 `genshin_updates.py`。调整定制规则后增加 `REVISION`，再手动运行工作流。
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s .github/genshin -p "test_*.py" -v

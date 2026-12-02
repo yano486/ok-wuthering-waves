@@ -11,6 +11,7 @@ on:
       - '.github/genshin/**'
       - '.github/workflows/genshin.yml'
       - 'genshin_identity.py'
+      - 'genshin_updates.py'
 
 concurrency:
   group: genshin-release
@@ -109,17 +110,17 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Could not record the customized source.' }
           }
 
-      - name: Test customization and Windows thread identities
-        if: steps.upstream.outputs.needed == 'true'
-        run: |
-          python -m unittest discover -s .github/genshin -p 'test_*.py' -v
-          if ($LASTEXITCODE -ne 0) { throw 'Customization tests failed.' }
-
       - name: Install upstream dependencies
         if: steps.upstream.outputs.needed == 'true'
         run: |
           python .github/scripts/install_dependencies.py
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed.' }
+
+      - name: Test customization, identities and portable updates
+        if: steps.upstream.outputs.needed == 'true'
+        run: |
+          python -m unittest discover -s .github/genshin -p 'test_*.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'Customization or portable update tests failed.' }
 
       - name: Run upstream tests
         if: steps.upstream.outputs.needed == 'true'
@@ -178,7 +179,7 @@ jobs:
         env:
           CUSTOM_TAG: ${{ steps.upstream.outputs.tag }}
         run: |
-          python .github/genshin/customize.py finish --distribution "$env:RUNNER_TEMP/Genshin-source/pyappify_dist" --destination "$env:RUNNER_TEMP/Genshin-release" --version "$env:CUSTOM_TAG"
+          python .github/genshin/customize.py finish --distribution "$env:RUNNER_TEMP/Genshin-source/pyappify_dist" --destination "$env:RUNNER_TEMP/Genshin-release" --version "$env:CUSTOM_TAG" --source-root "$env:GITHUB_WORKSPACE"
           if ($LASTEXITCODE -ne 0) { throw 'Final package validation failed.' }
 
       - name: Retain packages for diagnosing a validation failure
@@ -227,7 +228,8 @@ jobs:
           基于上游正式版 $env:UPSTREAM_TAG 的定制便携包。
 
           下载 ZIP 后解压，运行 Genshin.cmd。实际应用进程和 Python 线程标识为 Genshin。
-          更新请下载本仓库新包；内置上游更新已关闭。China / Global 延续上游配置。
+          此版修复便携包的“检查更新”：内置更新仅使用本仓库支持在线更新的 Genshin 定制标签。China / Global 延续上游配置。
+          从 .1 / .2 升级请先下载此 ZIP，退出旧版并解压到新目录，再复制旧版 data/apps/Genshin/working/configs；之后可在应用内检查更新。
 
           包含 SHA256SUMS.txt 和 build-verification.json。构建测试不等同于真实游戏内验证。
 

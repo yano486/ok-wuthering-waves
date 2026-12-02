@@ -57,6 +57,7 @@ profiles:
             'requirements.txt': 'ok-script==3.0.15b2\n',
             'LICENSE.txt': 'Copyright ok-oldking\nGNU AFFERO GENERAL PUBLIC LICENSE\n',
             'genshin_identity.py': 'def install_identity():\n    return None\n',
+            'genshin_updates.py': 'def install_updates():\n    return None\n',
             'GENSHIN.md': 'Genshin portable build\n',
             'README.md': '<img alt="ok-ww logo">\n    ok-ww\nhttps://ok-script.com/ok-ww\n在 ok-ww 的设置中使用最新版本的 `ok-ww`。在 `ok-ww` 设置中继续操作。\n[ok-ww-characters](.agents/skills/ok-ww-characters/SKILL.md)\nhttps://ok-script.com/community/?project=ok-ww\n',
             'CHANGELOG.md': '- ok-ww update\n',
@@ -133,9 +134,27 @@ profiles:
         self.customizer.stage(self.root, target)
         self.assertTrue((target / 'src/__init__.py').exists())
         self.assertTrue((target / 'genshin_identity.py').exists())
+        self.assertTrue((target / 'genshin_updates.py').exists())
         self.assertEqual((target / 'LICENSE.txt').read_text(), (self.root / 'LICENSE.txt').read_text())
         self.assertFalse((target / 'secret.env').exists())
         self.assertFalse((target / '.git').exists())
+
+    def test_customized_entry_point_initializes_portable_updates(self):
+        self.fixture()
+        self.customizer.customize(self.root)
+        with patch.dict(sys.modules, {}):
+            import runpy
+            from types import ModuleType
+            identity = ModuleType('genshin_identity')
+            updates = ModuleType('genshin_updates')
+            initialized = []
+            identity.install_identity = lambda: initialized.append('identity')
+            updates.install_updates = lambda: initialized.append('updates')
+            configuration = ModuleType('config')
+            configuration.config = {}
+            sys.modules.update(genshin_identity=identity, genshin_updates=updates, config=configuration)
+            runpy.run_path(str(self.root / 'main.py'), run_name='__main__')
+        self.assertEqual(initialized, ['identity', 'updates'])
 
     def test_stage_fails_on_an_unknown_missing_deploy_entry(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')

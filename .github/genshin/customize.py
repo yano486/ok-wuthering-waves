@@ -3,7 +3,9 @@
 import argparse
 import ast
 import hashlib
+import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -14,7 +16,7 @@ import zipfile
 
 APP_NAME = 'Genshin'
 REPOSITORY = 'https://github.com/yano486/ok-wuthering-waves'
-REVISION = 2
+REVISION = 3
 
 
 def _rebrand_visible_text(text, replacements):
@@ -137,6 +139,10 @@ def customize(root, version=None):
             text = _sub_once(r'^(if __name__ == ["\']__main__["\']:\s*\n)',
                              r'\1    from genshin_identity import install_identity\n\n    install_identity()\n',
                              text, f'{name} main guard')
+        if '    install_updates()' not in text:
+            text = _sub_once(r'^(    install_identity\(\)\s*\n)',
+                             r'\1    from genshin_updates import install_updates\n\n    install_updates()\n',
+                             text, f'{name} update initialization')
         ast.parse(text)
         changes[path] = text
 
@@ -146,6 +152,8 @@ def customize(root, version=None):
     entries = ['Genshin.exe' if entry == 'ok-ww.exe' else entry for entry in entries]
     if 'genshin_identity.py' not in entries:
         entries.append('genshin_identity.py')
+    if 'genshin_updates.py' not in entries:
+        entries.append('genshin_updates.py')
     changes[path] = '\n'.join(entries) + '\n'
 
     visible_files = {
@@ -194,7 +202,7 @@ def stage(root, destination):
     optional = {'ok', 'pyappify', 'ok-ww.exe', 'Genshin.exe'}
     entries = {line.strip() for line in (root / 'deploy.txt').read_text(encoding='utf-8').splitlines()
                if line.strip() and not line.lstrip().startswith('#')}
-    entries.update(('genshin_identity.py', 'LICENSE.txt', 'GENSHIN.md'))
+    entries.update(('genshin_identity.py', 'genshin_updates.py', 'LICENSE.txt', 'GENSHIN.md'))
     for name in entries:
         path = (root / name).resolve()
         if not path.is_relative_to(root):
@@ -220,6 +228,26 @@ def rename_launch_command(text):
     if count != 1:
         raise ValueError(f'Expected one Python interpreter in launch command, found {count}')
     return result
+
+
+def prepare_portable_updates(environment, command, source, version):
+    """Keep the built runtime, adding the tested source repo for future updates."""
+    spec = importlib.util.spec_from_file_location('genshin_package_updates', source / 'genshin_updates.py')
+    updates = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(updates)
+    updates.create_update_repository(source, environment / 'repo', version)
+    # The local-source packager strips git_url and keep_releases. Restore this
+    # tested source file so the installed profile and future updates agree.
+    shutil.copy2(source / 'pyappify.yml', environment / 'working' / 'pyappify.yml')
+    metadata = environment / 'app.json'
+    config = json.loads(metadata.read_text(encoding='utf-8'))
+    for profile in config['profiles']:
+        profile['git_url'] = updates.REPOSITORY
+    metadata.write_text(json.dumps(config, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    # Let PyAppify detect the actual tag at HEAD, including after later restarts.
+    for variable in ('PYAPPIFY_APP_VERSION', 'PYAPPIFY_APP_STARTING_VERSION'):
+        command = _sub_once(rf'^set "{variable}=[^\r\n]*"', f'set "{variable}="', command, variable)
+    return command
 
 
 def required_release_assets(tag):
@@ -267,7 +295,26 @@ pathlib.Path(sys.argv[1]).write_text(json.dumps(result), encoding='utf-8')
 '''
 
 
-def finish(distribution, destination, version=None):
+UPDATE_SMOKE_PROGRAM = '''
+import json, os, pathlib, sys
+from genshin_updates import install_updates
+install_updates()
+import pyappify
+from pyappify import standalone
+repo_path = standalone.find_repo_path()
+with standalone.open_repo(repo_path) as repo:
+    version = standalone.head_version(repo)
+    origin = standalone.remote_url(repo)
+assert standalone.is_launcher_layout(repo_path)
+assert version == sys.argv[2], (version, sys.argv[2])
+assert pyappify.app_version == version, (pyappify.app_version, version)
+assert origin == 'https://github.com/yano486/ok-wuthering-waves.git', origin
+result = dict(managed_repository=True, version=version, origin=origin)
+pathlib.Path(sys.argv[1]).write_text(json.dumps(result), encoding='utf-8')
+'''
+
+
+def finish(distribution, destination, version=None, source_root=None):
     distribution, destination = Path(distribution).resolve(), Path(destination).resolve()
     archives = sorted(distribution.glob('Genshin-*.zip'))
     if not archives:
@@ -293,12 +340,24 @@ def finish(distribution, destination, version=None):
             command = app / 'Genshin.cmd'
             with command.open(encoding='utf-8', newline='') as stream:
                 launch_text = rename_launch_command(stream.read())
+            if source_root is not None:
+                if version is None:
+                    raise ValueError('The package version is required to prepare portable updates')
+                launch_text = prepare_portable_updates(environment, launch_text, Path(source_root).resolve(), version)
             with command.open('w', encoding='utf-8', newline='') as stream:
                 stream.write(launch_text)
             report = unpacked / 'smoke.json'
             subprocess.run([str(interpreter), '-c', SMOKE_PROGRAM, str(report)],
                            cwd=environment / 'working', check=True, timeout=45)
             reports[archive.name] = json.loads(report.read_text(encoding='utf-8'))
+            if source_root is not None:
+                update_report = unpacked / 'update-smoke.json'
+                smoke_environment = os.environ.copy()
+                for variable in ('PYAPPIFY_APP_VERSION', 'PYAPPIFY_APP_STARTING_VERSION', 'PYAPPIFY_VERSION', 'PYAPPIFY_EXECUTABLE', 'PYAPPIFY_REPO_PATH'):
+                    smoke_environment.pop(variable, None)
+                subprocess.run([str(interpreter), '-c', UPDATE_SMOKE_PROGRAM, str(update_report), version],
+                               cwd=environment / 'working', env=smoke_environment, check=True, timeout=45)
+                reports[archive.name]['updates'] = json.loads(update_report.read_text(encoding='utf-8'))
             target = destination / archive.name
             with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6,
                                  allowZip64=True) as output:
@@ -330,6 +389,7 @@ def main():
     complete.add_argument('--distribution', type=Path, required=True)
     complete.add_argument('--destination', type=Path, required=True)
     complete.add_argument('--version')
+    complete.add_argument('--source-root', type=Path)
     check = commands.add_parser('check-release')
     check.add_argument('--releases', type=Path, required=True)
     check.add_argument('--tag', required=True)
@@ -339,7 +399,7 @@ def main():
     elif args.command == 'stage':
         stage(args.root, args.destination)
     elif args.command == 'finish':
-        finish(args.distribution, args.destination, args.version)
+        finish(args.distribution, args.destination, args.version, args.source_root)
     else:
         releases = json.loads(args.releases.read_text(encoding='utf-8-sig'))
         print(str(any(release_complete(release, args.tag) for release in releases)).lower())
