@@ -189,6 +189,51 @@ print(json.dumps(versions))
         self.assertEqual([item['version'] for item in versions], ['Genshin-v3.8.19.3', 'Genshin-v3.8.18.3'])
         self.assertTrue(all('relation' not in item for item in versions))
 
+    def test_update_card_shows_localized_upstream_notes_for_custom_versions(self):
+        self.prepare()
+        (self.source / 'CHANGELOG.md').write_text(
+            '# Changelog\n\n## v3.8.19 (2026-12-01)\n'
+            '- Fixed combat stalling.\n- Improved reward recognition.\n', encoding='utf-8')
+        (self.source / 'CHANGELOG.zh-CN.md').write_text(
+            '# Changelog\n\n## v3.8.19 (2026-12-01)\n'
+            '- 修复战斗卡顿。\n- 改善奖励识别。\n', encoding='utf-8')
+        self.write_version('Genshin-v3.8.19.3', 'new upstream release')
+        self.write_version('Genshin-v3.8.19.4', 'same upstream, new customization')
+        (self.working / 'genshin_updates.py').write_bytes(SCRIPT.read_bytes())
+        environment = os.environ.copy()
+        for key in ('PYAPPIFY_APP_VERSION', 'PYAPPIFY_APP_STARTING_VERSION', 'PYAPPIFY_VERSION', 'PYAPPIFY_EXECUTABLE', 'PYAPPIFY_REPO_PATH'):
+            environment.pop(key, None)
+        environment['QT_QPA_PLATFORM'] = 'offscreen'
+        code = f'''from unittest.mock import patch
+import genshin_updates, pyappify
+genshin_updates.REPOSITORY = {self.source.as_uri()!r}
+genshin_updates.install_updates()
+versions = pyappify.get_version_list()
+expected_english = ['Fixed combat stalling.', 'Improved reward recognition.']
+expected_chinese = ['修复战斗卡顿。', '改善奖励识别。']
+for version in ('Genshin-v3.8.19.3', 'Genshin-v3.8.19.4'):
+    entry = next(item for item in versions if item['version'] == version)
+    assert pyappify.entry_notes(entry, 'zh_CN') == expected_chinese, entry
+    assert pyappify.entry_notes(entry, 'en_US') == expected_english, entry
+    assert pyappify.entry_notes(entry, 'ja_JP') == expected_english, entry
+notes = pyappify.calculate_update_notes(versions, 'Genshin-v3.8.19.3', 'Genshin-v3.8.19.4', language='zh_CN')
+assert notes == expected_chinese, notes
+from PySide6.QtWidgets import QApplication
+from ok.ui.qt.about.UpdateCard import UpdateCard
+app = QApplication([])
+with patch('ok.ui.qt.about.UpdateCard._ui_locale', return_value='zh_CN'):
+    card = UpdateCard('Genshin-v3.8.19.3', pyappify)
+    card._apply_versions((True, versions))
+    assert card.notes_edit.toPlainText() == '• 修复战斗卡顿。\\n• 改善奖励识别。', card.notes_edit.toPlainText()
+    assert card.update_button.isEnabled()
+    card.version_combo.setCurrentIndex(1)
+    assert card.notes_edit.toPlainText() == '• 修复战斗卡顿。\\n• 改善奖励识别。', card.notes_edit.toPlainText()
+    assert not card.update_button.isEnabled()
+'''
+        result = subprocess.run([sys.executable, '-c', code], cwd=self.working, env=environment,
+                                capture_output=True, text=True, encoding='utf-8', timeout=45)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

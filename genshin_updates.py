@@ -108,7 +108,7 @@ def install_updates():
     repository = working.parent / 'repo'
     os.environ['PYAPPIFY_REPO_PATH'] = str(repository)
     import pyappify
-    from pyappify import standalone
+    from pyappify import changelog, standalone
 
     if not standalone.is_launcher_layout(str(repository)):
         raise RuntimeError(f'The Genshin portable update repository is missing: {repository}')
@@ -116,6 +116,22 @@ def install_updates():
     get_versions = pyappify.get_version_list
     update_version = pyappify.update_to_version
     compare_versions = pyappify.is_greater_version
+    changelog_key = changelog.version_key
+    calculate_notes = pyappify.calculate_update_notes
+
+    def changelog_version_key(version):
+        # Custom revisions share the upstream release's localized changelog.
+        # Only note lookup ignores the revision; update ordering keeps it.
+        match = VERSION.fullmatch(str(version).strip().strip('[]').strip())
+        if match:
+            version = 'v' + '.'.join(match.groups()[:3])
+        return changelog_key(version)
+
+    def calculate_update_notes(versions, current_version, target_version, language=None):
+        notes = calculate_notes(versions, current_version, target_version, language=language)
+        # Switching custom revisions of the same upstream version must not
+        # repeat that release's notes in the update card.
+        return list(dict.fromkeys(notes))
 
     def is_greater_version(left, right):
         left_key, right_key = _version_key(left or ''), _version_key(right or '')
@@ -138,6 +154,8 @@ def install_updates():
     pyappify.get_version_list = get_version_list
     pyappify.get_versions = get_version_list
     pyappify.update_to_version = update_to_version
+    changelog.version_key = changelog_version_key
+    pyappify.calculate_update_notes = calculate_update_notes
     # PyAppify 1.0.21's UI comparison only accepts v-prefixed numeric versions.
     # Keep the fork's public Genshin tag names in both update and startup UI.
     pyappify.is_greater_version = is_greater_version
