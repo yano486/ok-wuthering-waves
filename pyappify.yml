@@ -16,10 +16,8 @@ profiles:
     show_add_defender: true
     update: # the full zip (package_update in build.yml): MirrorChyan first, which needs the user's CDK
       sources:
-        - type: mirrorchyan
-          rid: "okww"
         - type: github
-          repo: "ok-oldking/ok-wuthering-waves"
+          repo: "yano486/ok-wuthering-waves"
     # PYTHONPATH: "your/default/path" # Optional, will be "" if missing
 
   - name: "Global"
@@ -29,6 +27,4 @@ profiles:
     update: # the full zip, from GitHub releases
       sources:
         - type: github
-          repo: "ok-oldking/ok-wuthering-waves"
-
-
+          repo: "yano486/ok-wuthering-waves"
