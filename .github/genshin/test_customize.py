@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -105,6 +106,38 @@ profiles:
         self.assertNotIn('okww', (self.root / 'src/task/FiveToOneTask.py').read_text(encoding='utf-8'))
         self.assertNotIn('ok-ww', (self.root / 'src/char/BaseChar.py').read_text(encoding='utf-8'))
 
+    def test_customization_keeps_full_package_updates_on_the_genshin_fork(self):
+        self.assertIsNotNone(self.customizer, 'customization script is not implemented')
+        self.fixture()
+        path = self.root / 'pyappify.yml'
+        path.write_text('''name: "ok-ww"
+website: "https://ok-script.com/ok-ww"
+profiles:
+  - name: "China"
+    git_url: "https://github.com/ok-oldking/ok-wuthering-waves.git"
+    update:
+      sources:
+        - type: mirrorchyan
+          rid: "okww"
+        - type: github
+          repo: "ok-oldking/ok-wuthering-waves"
+  - name: "Global"
+    git_url: "https://github.com/ok-oldking/ok-wuthering-waves.git"
+    update:
+      sources:
+        - type: github
+          repo: "ok-oldking/ok-wuthering-waves"
+''', encoding='utf-8')
+
+        self.customizer.customize(self.root, 'Genshin-v3.8.25.3')
+
+        result = path.read_text(encoding='utf-8')
+        self.assertNotIn('mirrorchyan', result)
+        self.assertNotIn('rid: "okww"', result)
+        self.assertNotIn('repo: "ok-oldking/ok-wuthering-waves"', result)
+        self.assertEqual(result.count('repo: "yano486/ok-wuthering-waves"'), 2)
+        self.assertEqual(result.count('git_url: "https://github.com/yano486/ok-wuthering-waves.git"'), 2)
+
     def test_running_customizer_twice_is_idempotent(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')
         self.fixture()
@@ -163,6 +196,94 @@ profiles:
             stream.write('new-required-runtime-file.py\n')
         with self.assertRaisesRegex(FileNotFoundError, 'new-required-runtime-file'):
             self.customizer.stage(self.root, self.root / 'stage')
+
+    def test_merge_resolution_keeps_upstream_config_for_recustomization(self):
+        self.assertIsNotNone(self.customizer, 'customization script is not implemented')
+        ours = self.root / 'ours'
+        upstream = self.root / 'upstream'
+        ours.mkdir()
+        upstream.mkdir()
+        subprocess.run(['git', '-C', str(ours), 'init'], check=True, capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(ours), 'config', 'user.name', 'Test'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'config', 'user.email', 'test@example.invalid'], check=True)
+        (ours / 'config.py').write_text(
+            "version = 'dev'\nconfig = {'gui_title': 'OK-WW', 'upstream_option': 'base'}\n",
+            encoding='utf-8')
+        subprocess.run(['git', '-C', str(ours), 'add', 'config.py'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'commit', '-m', 'base'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', 'clone', str(ours), str(upstream)], check=True,
+                       capture_output=True, text=True)
+        for directory in (upstream,):
+            subprocess.run(['git', '-C', str(directory), 'config', 'user.name', 'Test'], check=True)
+            subprocess.run(['git', '-C', str(directory), 'config', 'user.email', 'test@example.invalid'], check=True)
+        (ours / 'config.py').write_text(
+            "version = 'Genshin-v3.8.21.3'\nconfig = {'gui_title': 'Genshin', 'upstream_option': 'old'}\n",
+            encoding='utf-8')
+        (upstream / 'config.py').write_text(
+            "version = 'dev'\nconfig = {'gui_title': 'OK-WW', 'upstream_option': 'new'}\n",
+            encoding='utf-8')
+        for directory in (ours, upstream):
+            subprocess.run(['git', '-C', str(directory), 'add', 'config.py'], check=True)
+            subprocess.run(['git', '-C', str(directory), 'commit', '-m', 'config'], check=True,
+                           capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(upstream), 'remote', 'remove', 'origin'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(ours), 'remote', 'add', 'upstream', str(upstream)], check=True)
+        subprocess.run(['git', '-C', str(ours), 'fetch', 'upstream'], check=True,
+                       capture_output=True, text=True)
+        merge = subprocess.run(['git', '-C', str(ours), 'merge', '--no-commit', '--no-ff', 'upstream/master'],
+                               capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)
+
+        self.customizer.resolve_merge(ours)
+
+        resolved = (ours / 'config.py').read_text(encoding='utf-8')
+        self.assertIn("'upstream_option': 'new'", resolved)
+        self.assertNotIn('<<<<<<<', resolved)
+        self.assertEqual(subprocess.run(['git', '-C', str(ours), 'diff', '--name-only', '--diff-filter=U'],
+                                        check=True, capture_output=True, text=True).stdout, '')
+
+    def test_merge_resolution_rejects_unrelated_conflicts(self):
+        self.assertIsNotNone(self.customizer, 'customization script is not implemented')
+        ours = self.root / 'ours'
+        upstream = self.root / 'upstream'
+        ours.mkdir()
+        upstream.mkdir()
+        subprocess.run(['git', '-C', str(ours), 'init'], check=True, capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(ours), 'config', 'user.name', 'Test'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'config', 'user.email', 'test@example.invalid'], check=True)
+        (ours / 'config.py').write_text("config = {'gui_title': 'OK-WW'}\n", encoding='utf-8')
+        (ours / 'src.py').write_text("value = 'base'\n", encoding='utf-8')
+        subprocess.run(['git', '-C', str(ours), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'commit', '-m', 'base'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', 'clone', str(ours), str(upstream)], check=True,
+                       capture_output=True, text=True)
+        for directory in (upstream,):
+            subprocess.run(['git', '-C', str(directory), 'config', 'user.name', 'Test'], check=True)
+            subprocess.run(['git', '-C', str(directory), 'config', 'user.email', 'test@example.invalid'], check=True)
+        (ours / 'config.py').write_text("config = {'gui_title': 'Genshin'}\n", encoding='utf-8')
+        (ours / 'src.py').write_text("value = 'ours-change'\n", encoding='utf-8')
+        subprocess.run(['git', '-C', str(ours), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'commit', '-m', 'ours'], check=True,
+                       capture_output=True, text=True)
+        (upstream / 'config.py').write_text("config = {'gui_title': 'OK-WW-upstream'}\n", encoding='utf-8')
+        (upstream / 'src.py').write_text("value = 'upstream-change'\n", encoding='utf-8')
+        subprocess.run(['git', '-C', str(upstream), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(upstream), 'commit', '-m', 'upstream'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(upstream), 'remote', 'remove', 'origin'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(ours), 'remote', 'add', 'upstream', str(upstream)], check=True)
+        subprocess.run(['git', '-C', str(ours), 'fetch', 'upstream'], check=True,
+                       capture_output=True, text=True)
+        merge = subprocess.run(['git', '-C', str(ours), 'merge', '--no-commit', '--no-ff', 'upstream/master'],
+                               capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)
+
+        with self.assertRaisesRegex(RuntimeError, 'src.py'):
+            self.customizer.resolve_merge(ours)
 
     def test_patch_launch_command_preserves_elevation_and_arguments(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')

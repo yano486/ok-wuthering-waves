@@ -66,6 +66,37 @@ def _sub_once(pattern, replacement, text, label):
     return result
 
 
+def resolve_merge(root):
+    """Resolve the one known branding-only merge conflict.
+
+    Upstream and this fork both edit ``config.py``.  The upstream side is
+    authoritative for all game and framework settings; ``customize`` is run
+    immediately afterwards to restore the fork's branding fields.  Any other
+    unresolved path is refused so a real source conflict cannot be hidden.
+    """
+    root = Path(root).resolve()
+    result = subprocess.run(
+        ['git', '-C', str(root), 'diff', '--name-only', '--diff-filter=U'],
+        capture_output=True, text=True, check=True,
+    )
+    conflicts = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if conflicts != ['config.py']:
+        raise RuntimeError(
+            'Automatic merge resolution only supports config.py; '
+            f'unresolved paths: {", ".join(conflicts) or "none"}'
+        )
+    subprocess.run(['git', '-C', str(root), 'checkout', '--theirs', '--', 'config.py'],
+                   check=True, capture_output=True, text=True)
+    subprocess.run(['git', '-C', str(root), 'add', '--', 'config.py'],
+                   check=True, capture_output=True, text=True)
+    remaining = subprocess.run(
+        ['git', '-C', str(root), 'diff', '--name-only', '--diff-filter=U'],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    if remaining:
+        raise RuntimeError(f'Merge conflicts remain after resolving config.py: {remaining}')
+
+
 def customize(root, version=None):
     root = Path(root)
     changes = {}
@@ -111,6 +142,18 @@ def customize(root, version=None):
     text, count = re.subn(r'^(\s+git_url:)\s*[^\r\n]+', rf'\1 "{REPOSITORY}.git"', text, flags=re.MULTILINE)
     if count < 1:
         raise ValueError('Expected PyAppify git_url profiles; upstream schema changed')
+    # Full-package updates must resolve to this fork too. MirrorChyan serves
+    # the upstream project and its CDK, so remove that source from each profile.
+    text = re.sub(
+        r'(?m)^([ \t]*)-\s*type:\s*mirrorchyan\s*\r?\n'
+        r'(?:\1[ \t]+[^\r\n]*(?:\r?\n|$))*',
+        '', text,
+    )
+    fork_repository = REPOSITORY.removeprefix('https://github.com/')
+    text = re.sub(
+        r'(?m)^(\s*repo:\s*)["\']?ok-oldking/ok-wuthering-waves["\']?\s*$',
+        rf'\1"{fork_repository}"', text,
+    )
     changes[path] = text
 
     path = root / 'pyproject.toml'
@@ -424,6 +467,8 @@ def main():
     check = commands.add_parser('check-release')
     check.add_argument('--releases', type=Path, required=True)
     check.add_argument('--tag', required=True)
+    resolve = commands.add_parser('resolve-merge')
+    resolve.add_argument('--root', type=Path, default=Path('.'))
     args = parser.parse_args()
     if args.command == 'apply':
         customize(args.root, args.version)
@@ -433,6 +478,8 @@ def main():
         prepare_update_source(args.deployment, args.destination, args.root, args.version)
     elif args.command == 'finish':
         finish(args.distribution, args.destination, args.version, args.source_root)
+    elif args.command == 'resolve-merge':
+        resolve_merge(args.root)
     else:
         releases = json.loads(args.releases.read_text(encoding='utf-8-sig'))
         print(str(any(release_complete(release, args.tag) for release in releases)).lower())

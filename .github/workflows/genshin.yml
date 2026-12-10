@@ -93,7 +93,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the upstream release tag.' }
           $upstreamCommit = & git rev-parse 'FETCH_HEAD^{commit}'
           git merge --no-edit --no-commit --no-ff $upstreamCommit
-          if ($LASTEXITCODE -ne 0) { throw 'Upstream merge conflicts require review; nothing will be published.' }
+          if ($LASTEXITCODE -ne 0) {
+            $conflicts = @(git diff --name-only --diff-filter=U)
+            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect upstream merge conflicts.' }
+            if ($conflicts.Count -ne 1 -or $conflicts[0] -ne 'config.py') {
+              throw "Upstream merge conflicts require review; unresolved paths: $($conflicts -join ', ')"
+            }
+            python .github/genshin/customize.py resolve-merge
+            if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the known config.py branding conflict.' }
+            Write-Host 'Resolved the known config.py branding conflict with the upstream file; customization will be reapplied.'
+          }
           # Build automation belongs to this fork. Do not inherit upstream's
           # signing, mirrors, or workflows requiring the original maintainer's secrets.
           git restore --source=$beforeMerge --staged --worktree -- .github/workflows
