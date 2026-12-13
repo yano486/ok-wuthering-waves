@@ -244,6 +244,65 @@ profiles:
         self.assertEqual(subprocess.run(['git', '-C', str(ours), 'diff', '--name-only', '--diff-filter=U'],
                                         check=True, capture_output=True, text=True).stdout, '')
 
+    def test_merge_resolution_preserves_fork_readme_and_workflows_with_upstream_config(self):
+        ours = self.root / 'ours'
+        upstream = self.root / 'upstream'
+        ours.mkdir()
+        subprocess.run(['git', '-C', str(ours), 'init', '-b', 'master'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(ours), 'config', 'user.name', 'Test'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'config', 'user.email', 'test@example.invalid'], check=True)
+        base = {
+            'config.py': "config = {'upstream_option': 'base'}\n",
+            'README.md': 'Original application README\n',
+            '.github/workflows/issue-triage.md': 'Original upstream triage\n',
+        }
+        for name, content in base.items():
+            path = ours / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding='utf-8')
+        subprocess.run(['git', '-C', str(ours), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(ours), 'commit', '-m', 'base'], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', 'clone', str(ours), str(upstream)], check=True,
+                       capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(upstream), 'config', 'user.name', 'Test'], check=True)
+        subprocess.run(['git', '-C', str(upstream), 'config', 'user.email', 'test@example.invalid'], check=True)
+        fork = {
+            'config.py': "config = {'upstream_option': 'old', 'gui_title': 'Genshin'}\n",
+            'README.md': '自用喵\n',
+            '.github/workflows/issue-triage.md': 'Fork-owned triage\n',
+        }
+        updated = {
+            'config.py': "config = {'upstream_option': 'new'}\n",
+            'README.md': 'Updated upstream README\n',
+            '.github/workflows/issue-triage.md': 'Updated upstream triage\n',
+            'src.py': "value = 'new upstream functionality'\n",
+        }
+        for directory, files in ((ours, fork), (upstream, updated)):
+            for name, content in files.items():
+                (directory / name).write_text(content, encoding='utf-8')
+            subprocess.run(['git', '-C', str(directory), 'add', '.'], check=True)
+            subprocess.run(['git', '-C', str(directory), 'commit', '-m', 'change'], check=True,
+                           capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(ours), 'fetch', str(upstream), 'master'], check=True,
+                       capture_output=True, text=True)
+        merge = subprocess.run(['git', '-C', str(ours), 'merge', '--no-commit', '--no-ff', 'FETCH_HEAD'],
+                               capture_output=True, text=True)
+        self.assertNotEqual(merge.returncode, 0)
+
+        self.customizer.resolve_merge(ours)
+
+        self.assertEqual((ours / 'config.py').read_text(encoding='utf-8'), updated['config.py'])
+        self.assertEqual((ours / 'README.md').read_text(encoding='utf-8'), '自用喵\n')
+        self.assertEqual((ours / '.github/workflows/issue-triage.md').read_text(encoding='utf-8'),
+                         'Fork-owned triage\n')
+        self.assertEqual((ours / 'src.py').read_text(encoding='utf-8'),
+                         "value = 'new upstream functionality'\n")
+        unresolved = subprocess.run(['git', '-C', str(ours), 'diff', '--name-only', '--diff-filter=U'],
+                                    check=True, capture_output=True, text=True).stdout
+        self.assertEqual(unresolved, '')
+
     def test_merge_resolution_rejects_unrelated_conflicts(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')
         ours = self.root / 'ours'
@@ -282,8 +341,10 @@ profiles:
                                capture_output=True, text=True)
         self.assertNotEqual(merge.returncode, 0)
 
+        before = {name: (ours / name).read_bytes() for name in ('config.py', 'src.py')}
         with self.assertRaisesRegex(RuntimeError, 'src.py'):
             self.customizer.resolve_merge(ours)
+        self.assertEqual({name: (ours / name).read_bytes() for name in before}, before)
 
     def test_patch_launch_command_preserves_elevation_and_arguments(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')

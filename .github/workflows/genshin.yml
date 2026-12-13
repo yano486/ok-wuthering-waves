@@ -94,19 +94,14 @@ jobs:
           $upstreamCommit = & git rev-parse 'FETCH_HEAD^{commit}'
           git merge --no-edit --no-commit --no-ff $upstreamCommit
           if ($LASTEXITCODE -ne 0) {
-            $conflicts = @(git diff --name-only --diff-filter=U)
-            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect upstream merge conflicts.' }
-            if ($conflicts.Count -ne 1 -or $conflicts[0] -ne 'config.py') {
-              throw "Upstream merge conflicts require review; unresolved paths: $($conflicts -join ', ')"
-            }
             python .github/genshin/customize.py resolve-merge
-            if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the known config.py branding conflict.' }
-            Write-Host 'Resolved the known config.py branding conflict with the upstream file; customization will be reapplied.'
+            if ($LASTEXITCODE -ne 0) { throw 'Upstream merge conflicts require review; nothing will be published.' }
+            Write-Host 'Resolved fork README/workflow or config.py branding conflicts; customization will be reapplied.'
           }
-          # Build automation belongs to this fork. Do not inherit upstream's
-          # signing, mirrors, or workflows requiring the original maintainer's secrets.
-          git restore --source=$beforeMerge --staged --worktree -- .github/workflows
-          if ($LASTEXITCODE -ne 0) { throw 'Could not preserve the fork workflows.' }
+          # Keep the fork's README and build automation, including when Git
+          # merges cleanly. Upstream workflows may depend on maintainer secrets.
+          git restore --source=$beforeMerge --staged --worktree -- .github/workflows README.md
+          if ($LASTEXITCODE -ne 0) { throw 'Could not preserve the fork README and workflows.' }
           python .github/genshin/customize.py apply --version "$env:CUSTOM_TAG"
           if ($LASTEXITCODE -ne 0) { throw 'Customization failed; upstream schema may have changed.' }
           $state = [ordered]@{ upstream_tag = $env:UPSTREAM_TAG; upstream_commit = $upstreamCommit; custom_tag = $env:CUSTOM_TAG }

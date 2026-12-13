@@ -67,12 +67,12 @@ def _sub_once(pattern, replacement, text, label):
 
 
 def resolve_merge(root):
-    """Resolve the one known branding-only merge conflict.
+    """Resolve conflicts with explicit ownership rules for the fork.
 
-    Upstream and this fork both edit ``config.py``.  The upstream side is
-    authoritative for all game and framework settings; ``customize`` is run
-    immediately afterwards to restore the fork's branding fields.  Any other
-    unresolved path is refused so a real source conflict cannot be hidden.
+    Keep the fork's README and workflows.  Upstream owns game and framework
+    settings in ``config.py``; ``customize`` restores branding afterwards.
+    Refuse any other conflict before changing files so source conflicts cannot
+    be hidden by an otherwise supported documentation or branding conflict.
     """
     root = Path(root).resolve()
     result = subprocess.run(
@@ -80,15 +80,28 @@ def resolve_merge(root):
         capture_output=True, text=True, check=True,
     )
     conflicts = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    if conflicts != ['config.py']:
+    unsupported = [path for path in conflicts
+                   if path not in {'config.py', 'README.md'}
+                   and not path.startswith('.github/workflows/')]
+    if not conflicts or unsupported:
         raise RuntimeError(
-            'Automatic merge resolution only supports config.py; '
+            'Automatic merge resolution only supports config.py, README.md and .github/workflows; '
             f'unresolved paths: {", ".join(conflicts) or "none"}'
         )
-    subprocess.run(['git', '-C', str(root), 'checkout', '--theirs', '--', 'config.py'],
-                   check=True, capture_output=True, text=True)
-    subprocess.run(['git', '-C', str(root), 'add', '--', 'config.py'],
-                   check=True, capture_output=True, text=True)
+    retained = []
+    if 'README.md' in conflicts:
+        retained.append('README.md')
+    if any(path.startswith('.github/workflows/') for path in conflicts):
+        retained.append('.github/workflows')
+    if retained:
+        subprocess.run(['git', '-C', str(root), 'restore', '--source=HEAD',
+                        '--staged', '--worktree', '--', *retained],
+                       check=True, capture_output=True, text=True)
+    if 'config.py' in conflicts:
+        subprocess.run(['git', '-C', str(root), 'checkout', '--theirs', '--', 'config.py'],
+                       check=True, capture_output=True, text=True)
+        subprocess.run(['git', '-C', str(root), 'add', '--', 'config.py'],
+                       check=True, capture_output=True, text=True)
     remaining = subprocess.run(
         ['git', '-C', str(root), 'diff', '--name-only', '--diff-filter=U'],
         capture_output=True, text=True, check=True,
