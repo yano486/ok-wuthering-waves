@@ -2,6 +2,24 @@
 
 El historial comienza en v3.0.0.
 
+## v3.8.30 (2026-12-13)
+- Se actualizó ok-script a 3.0.27b2. En una sesión secundaria de Windows el juego ya no se trae al frente cada medio segundo; solo pasa al frente cuando una tarea hace clic o pulsa una tecla, así que puedes usar la ventana de Genshin mientras espera disparadores u observa la pantalla.
+
+## v3.8.29 (2026-12-13)
+- Selección de jefes semanales y Desafío de Forja: tras el primer desplazamiento de la lista de la Guía, se confirma la fila objetivo antes de pulsar, por lo que ya no se elige por error una fila más abajo (como la quinta) (#1894, #1895).
+- Canje de códigos de la transmisión: espera 3 segundos entre códigos, por lo que el segundo y el tercero ya no se envían seguidos (#1929).
+- Tarea diaria multicuenta: en una sesión secundaria de Windows ya no busca la ventana de inicio de sesión en tu propio escritorio y deja que el paso de inicio de sesión normal entre en la cuenta, por lo que ya no se detiene tras cambiar de cuenta. Si falla el clic en una cuenta de la lista, la selecciona con las teclas de flecha (#1921).
+
+## v3.8.28 (2026-12-12)
+- Nueva tarea «Canje de códigos de la transmisión 4.0» (aparece en segundo lugar hasta que los códigos caducan el 2026-12-14 00:00 UTC+8): canjea NEWFEDERATION, CHAPTEROFTHEYEAR y MECHREADY en Terminal > Ajustes > Otros ajustes > Cuenta y recoge las recompensas del correo. La tarea diaria y la tarea diaria multicuenta con configuración por cuenta la ejecutan una vez por cuenta (según el UID) y lo recuerdan; al ejecutar la tarea directamente siempre se canjea.
+- Se actualizó ok-script a 3.0.27b1. El juego en la nube ahora controla Chrome o Edge mediante el protocolo DevTools, por lo que ya no se instalan Playwright ni su entorno Node.js, y se prefiere Chrome a Edge (#1905).
+- Paquete más pequeño: OpenCV y OpenVINO usan ahora versiones mínimas con solo los módulos que necesita Genshin.
+- Bloques de Rahai: vuelve a pulsar la ventana de recompensa (hasta 4 veces) mientras siga visible, en lugar de fallar tras un clic (#1893).
+
+## v3.8.26 (2026-12-11)
+- Se actualizó ok-script a 3.0.26. Al cerrar Genshin, ahora solo se cierra la sesión secundaria de Windows si la inició Genshin, por lo que ya no termina una sesión secundaria compartida con OK-Manager ni el juego que se ejecuta en ella. Las etiquetas de pestañas que no caben, como las pestañas de filtro de tareas en inglés, ahora se acortan con puntos suspensivos y muestran el nombre completo al pasar el ratón, en lugar de cortarse.
+- README y documentación: se recomienda OK-Manager para descargar y gestionar Genshin, y se muestra un recorrido animado de la interfaz actual.
+
 ## v3.8.25 (2026-12-10)
 - Se actualizó ok-script a 3.0.24. Las comprobaciones de posprocesamiento del controlador de GPU ahora omiten las sesiones RDP y se ejecutan de forma asíncrona, y se corrigió una condición de carrera en el respaldo de captura WGC al cambiar de clase de ventana.
 - Tareas diarias: sale correctamente de un dominio tras volver a iniciar sesión antes de abrir la página diaria, evitando fallos cuando el reinicio de sesión deja al personaje dentro de un dominio.
