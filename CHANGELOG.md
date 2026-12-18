@@ -2,6 +2,27 @@
 
 Release history starts at v3.0.0.
 
+## v3.8.34 (2026-12-18)
+- After revival, Genshin waits for the open world before looking for a healing waypoint. If the map does not appear, it retries from the Guidebook once.
+- Nightmare Nest now limits repeated fights after pickup, return teleports and visits with zero progress. Stalled nests are skipped for the rest of the run.
+- If the selected PC window disappears and no device is connected, Genshin keeps PC selected. To hide the browser, turn off “Enable Cloud Game” in Cloud Game settings and restart Genshin.
+- When the game uses Traditional Chinese, automatic login now recognizes the “點擊連線” prompt even when OCR converts it to “点击联线”.
+
+## v3.8.33 (2026-12-18)
+- After revival, Genshin waits for the open world before looking for a healing waypoint. If the map does not appear, it retries from the Guidebook once.
+- Nightmare Nest now limits repeated fights after pickup, return teleports and visits with zero progress. Stalled nests are skipped for the rest of the run.
+- If the selected PC window disappears and no device is connected, Genshin keeps PC selected. To hide the browser, turn off “Enable Cloud Game” in Cloud Game settings and restart Genshin.
+- When the game uses Traditional Chinese, automatic login now recognizes the “點擊連線” prompt even when OCR converts it to “点击联线”.
+
+## v3.8.32 (2026-12-18)
+- When the game uses Traditional Chinese, automatic login now recognizes the “點擊連線” prompt even when OCR converts it to “点击联线”.
+
+## v3.8.31 (2026-12-16)
+- Added offline installers ending in `-http-update.exe`. They update from ZIP packages without Git or pip. The original installers remain available.
+- Portable packages now include `Genshin.exe` alongside `Genshin.cmd`. Users upgrading a CMD-only copy can run the CMD once to add the EXE.
+- Cloud browser play now supports 1080p, 900p and 720p. Optional compatibility mode limits repeated Esc presses while recovering from menus.
+- Account switching now checks for the Connect prompt before clicking and dismisses monthly card and reward popups that can block logout.
+
 ## v3.8.30 (2026-12-13)
 - Updated ok-script to 3.0.27b2. In a Windows child session the game is no longer pulled to the front every half second; it comes forward only when a task clicks or presses a key, so you can use Genshin's own window while it waits for triggers or watches the screen.
 
