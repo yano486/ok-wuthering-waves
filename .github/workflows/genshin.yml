@@ -67,7 +67,7 @@ jobs:
           if ($release.draft -or $release.prerelease -or $upstreamTag -notmatch '^v\d+\.\d+\.\d+$') {
             throw "Unsupported upstream stable release: $upstreamTag"
           }
-          $revision = & python -c "import runpy; print(runpy.run_path('.github/genshin/customize.py')['REVISION'])"
+          $revision = & python .github/genshin/customize.py select-revision --upstream-tag "$upstreamTag" --state .github/genshin/upstream.json
           if ($LASTEXITCODE -ne 0 -or $revision -notmatch '^\d+$') { throw 'Invalid customization revision.' }
           $tag = "Genshin-$upstreamTag.$revision"
           $published = & gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100"

@@ -79,6 +79,32 @@ class PortableUpdateTests(unittest.TestCase):
         self.assertEqual([item['version'] for item in versions], ['Genshin-v3.8.19.3', 'Genshin-v3.8.18.3'])
         self.assertEqual(self.git('-C', repo_path, 'tag', '--list'), 'Genshin-v3.8.18.3\nGenshin-v3.8.19.3')
 
+    def test_new_dot_one_release_is_updateable_without_offering_historical_dot_one(self):
+        from pyappify import standalone
+
+        self.prepare()
+        self.write_version('Genshin-v3.8.17.1', 'historical package without updater')
+        self.write_version('Genshin-v3.8.19.1', 'new package with updater')
+        repo_path = str(self.environment / 'repo')
+        with patch.object(self.updates, 'REPOSITORY', self.source.as_uri()):
+            self.updates.fetch_tags(repo_path)
+        versions = standalone.list_versions(repo_path, 10, True)
+        self.assertEqual([item['version'] for item in versions],
+                         ['Genshin-v3.8.19.1', 'Genshin-v3.8.18.3'])
+
+    def test_new_dot_one_release_can_be_installed(self):
+        self.prepare()
+        self.write_version('Genshin-v3.8.19.1', 'new upstream release with updater')
+        from pyappify import standalone, standalone_updater
+
+        repo_path = str(self.environment / 'repo')
+        with patch.object(self.updates, 'REPOSITORY', self.source.as_uri()), patch.object(standalone, 'fetch_tags', self.updates.fetch_tags):
+            job = standalone.prepare_update_job('Genshin-v3.8.19.1', repo_path=repo_path,
+                                                app_version='Genshin-v3.8.18.3', app_profile='China')
+        self.assertTrue(standalone_updater.run_job(job, logging.getLogger('genshin-update-test')))
+        self.assertEqual((self.working / 'main.py').read_text(encoding='utf-8'),
+                         'new upstream release with updater')
+
     def test_real_update_and_rollback_preserve_user_configuration(self):
         from pyappify import standalone, standalone_updater
 

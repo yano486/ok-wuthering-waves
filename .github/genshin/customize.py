@@ -16,7 +16,41 @@ import zipfile
 
 APP_NAME = 'Genshin'
 REPOSITORY = 'https://github.com/yano486/ok-wuthering-waves'
-REVISION = 3
+# A new upstream release starts at .1.  For a deliberate, larger
+# customization release against the same upstream tag, set this to 2 (or a
+# higher number) for that run.  select_revision() resets to .1 when upstream
+# moves forward and keeps the existing suffix for ordinary maintenance pushes.
+REVISION = 1
+
+
+def select_revision(upstream_tag, previous_state):
+    """Choose the custom suffix without rebuilding an unchanged release.
+
+    A new upstream tag always starts at ``.1``.  When the upstream tag is
+    unchanged, a value greater than one in ``REVISION`` is an explicit request
+    for a same-upstream customization release.  The default value of one
+    preserves the suffix recorded in upstream.json, so changing the workflow
+    itself does not create a lower, duplicate release such as .1 after .3.
+    """
+    if not re.fullmatch(r'v\d+\.\d+\.\d+', upstream_tag):
+        raise ValueError(f'Invalid upstream version: {upstream_tag}')
+    if not isinstance(previous_state, dict):
+        raise ValueError('Previous upstream state must be an object')
+    if not isinstance(REVISION, int) or isinstance(REVISION, bool) or REVISION < 1:
+        raise ValueError(f'Invalid customization revision: {REVISION!r}')
+    if previous_state.get('upstream_tag') != upstream_tag:
+        return 1
+    previous_tag = previous_state.get('custom_tag', '')
+    match = re.fullmatch(rf'Genshin-{re.escape(upstream_tag)}\.(\d+)', str(previous_tag))
+    previous_revision = int(match.group(1)) if match else 1
+    if REVISION > 1:
+        if REVISION <= previous_revision:
+            raise ValueError(
+                f'Customization revision {REVISION} would not advance the existing '
+                f'{previous_tag}; use a larger revision or wait for a new upstream tag'
+            )
+        return REVISION
+    return previous_revision
 
 
 def _rebrand_visible_text(text, replacements):
@@ -485,6 +519,9 @@ def main():
     check.add_argument('--tag', required=True)
     resolve = commands.add_parser('resolve-merge')
     resolve.add_argument('--root', type=Path, default=Path('.'))
+    revision = commands.add_parser('select-revision')
+    revision.add_argument('--upstream-tag', required=True)
+    revision.add_argument('--state', type=Path, required=True)
     args = parser.parse_args()
     if args.command == 'apply':
         customize(args.root, args.version)
@@ -496,6 +533,9 @@ def main():
         finish(args.distribution, args.destination, args.version, args.source_root)
     elif args.command == 'resolve-merge':
         resolve_merge(args.root)
+    elif args.command == 'select-revision':
+        state = json.loads(args.state.read_text(encoding='utf-8-sig')) if args.state.exists() else {}
+        print(select_revision(args.upstream_tag, state))
     else:
         releases = json.loads(args.releases.read_text(encoding='utf-8-sig'))
         print(str(any(release_complete(release, args.tag) for release in releases)).lower())

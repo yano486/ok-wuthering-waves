@@ -58,14 +58,18 @@ def fetch_tags(repo_path, progress=None):
 
         def wanted_tags(refs):
             tags = {}
+            current_key = _version_key(current)
             for ref, sha in refs.items():
                 if not ref.startswith(TAG_PREFIX) or ref.endswith(b'^{}'):
                     continue
                 name = ref[len(TAG_PREFIX):].decode('utf-8')
                 key = _version_key(name)
-                # Revisions 1 and 2 had no update integration. Keep the running
-                # version visible, but never offer switching back to those builds.
-                if sha and key and (key[-1] >= 3 or name == current):
+                # Historical revisions 1 and 2 predate update integration.
+                # New builds at any suffix contain it.  Keep older .1/.2 tags
+                # hidden, while allowing a newer upstream or same-upstream
+                # revision to use the new suffix policy.
+                newer_version = current_key is not None and key is not None and key > current_key
+                if sha and key and (key[-1] >= 3 or name == current or newer_version):
                     tags[name] = sha
             newest = sorted(tags, key=_version_key, reverse=True)[:30]
             if current in tags and current not in newest:
@@ -147,7 +151,7 @@ def install_updates():
 
     def update_to_version(version, timeout=300, exit_event=None, language=None):
         key = _version_key(version)
-        if key is None or key[-1] < 3:
+        if key is None:
             raise ValueError('Only Genshin versions with portable update support can be installed')
         return update_version(version, timeout, exit_event, language)
 

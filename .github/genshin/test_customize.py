@@ -427,6 +427,26 @@ profiles:
         release['assets'][0]['state'] = 'starter'
         self.assertFalse(self.customizer.release_complete(release, 'Genshin-v3.8.18.1'))
 
+    def test_revision_resets_to_one_when_upstream_changes(self):
+        self.assertEqual(self.customizer.REVISION, 1)
+        state = {'upstream_tag': 'v3.8.34', 'custom_tag': 'Genshin-v3.8.34.3'}
+        self.assertEqual(self.customizer.select_revision('v3.8.35', state), 1)
+
+    def test_revision_keeps_existing_suffix_for_same_upstream_by_default(self):
+        state = {'upstream_tag': 'v3.8.34', 'custom_tag': 'Genshin-v3.8.34.3'}
+        self.assertEqual(self.customizer.select_revision('v3.8.34', state), 3)
+
+    def test_revision_two_is_explicit_for_same_upstream_customization(self):
+        state = {'upstream_tag': 'v3.8.34', 'custom_tag': 'Genshin-v3.8.34.3'}
+        with patch.object(self.customizer, 'REVISION', 2):
+            self.assertEqual(self.customizer.select_revision('v3.8.35', state), 1)
+            with self.assertRaisesRegex(ValueError, 'would not advance'):
+                self.customizer.select_revision('v3.8.34', state)
+
+        state['custom_tag'] = 'Genshin-v3.8.34.1'
+        with patch.object(self.customizer, 'REVISION', 2):
+            self.assertEqual(self.customizer.select_revision('v3.8.34', state), 2)
+
     @unittest.skipUnless(sys.platform == 'win32', 'Windows junction-path regression')
     def test_finishing_accepts_a_windows_temporary_directory_alias(self):
         import _winapi
