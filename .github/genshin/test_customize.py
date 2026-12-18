@@ -174,6 +174,25 @@ profiles:
 
     def test_customized_entry_point_initializes_portable_updates(self):
         self.fixture()
+        # This is the entry point shape introduced by upstream v3.8.34.  The
+        # customizer must retain its portable launcher setup and add the fork's
+        # identity/update hooks around it.
+        (self.root / 'main.py').write_text("""if __name__ == '__main__':
+    import logging
+    import pyappify
+
+    if hasattr(pyappify, 'install_portable_launcher') and pyappify.is_package_install():
+        try:
+            pyappify.install_portable_launcher()
+        except (OSError, RuntimeError, ValueError) as error:
+            logging.warning('Unable to install the portable launcher. %s', error)
+
+    from config import config
+    from ok import OK
+
+    ok = OK(config)
+    ok.start()
+""", encoding='utf-8')
         self.customizer.customize(self.root)
         with patch.dict(sys.modules, {}):
             import runpy
@@ -185,9 +204,22 @@ profiles:
             updates.install_updates = lambda: initialized.append('updates')
             configuration = ModuleType('config')
             configuration.config = {}
-            sys.modules.update(genshin_identity=identity, genshin_updates=updates, config=configuration)
+            pyappify = ModuleType('pyappify')
+            pyappify.is_package_install = lambda: False
+            ok_module = ModuleType('ok')
+
+            class DummyOK:
+                def __init__(self, config):
+                    self.config = config
+
+                def start(self):
+                    initialized.append('start')
+
+            ok_module.OK = DummyOK
+            sys.modules.update(genshin_identity=identity, genshin_updates=updates,
+                               config=configuration, pyappify=pyappify, ok=ok_module)
             runpy.run_path(str(self.root / 'main.py'), run_name='__main__')
-        self.assertEqual(initialized, ['identity', 'updates'])
+        self.assertEqual(initialized, ['identity', 'updates', 'start'])
 
     def test_stage_fails_on_an_unknown_missing_deploy_entry(self):
         self.assertIsNotNone(self.customizer, 'customization script is not implemented')
@@ -256,6 +288,7 @@ profiles:
             'config.py': "config = {'upstream_option': 'base'}\n",
             'README.md': 'Original application README\n',
             '.github/workflows/issue-triage.md': 'Original upstream triage\n',
+            'main.py': "if __name__ == '__main__':\n    from config import config\n    print(config)\n",
         }
         for name, content in base.items():
             path = ours / name
@@ -272,11 +305,13 @@ profiles:
             'config.py': "config = {'upstream_option': 'old', 'gui_title': 'Genshin'}\n",
             'README.md': '自用喵\n',
             '.github/workflows/issue-triage.md': 'Fork-owned triage\n',
+            'main.py': "if __name__ == '__main__':\n    from genshin_identity import install_identity\n    install_identity()\n    from config import config\n    print(config)\n",
         }
         updated = {
             'config.py': "config = {'upstream_option': 'new'}\n",
             'README.md': 'Updated upstream README\n',
             '.github/workflows/issue-triage.md': 'Updated upstream triage\n',
+            'main.py': "if __name__ == '__main__':\n    import logging\n    import pyappify\n    from config import config\n    from ok import OK\n    ok = OK(config)\n    ok.start()\n",
             'src.py': "value = 'new upstream functionality'\n",
         }
         for directory, files in ((ours, fork), (upstream, updated)):
@@ -297,6 +332,7 @@ profiles:
         self.assertEqual((ours / 'README.md').read_text(encoding='utf-8'), '自用喵\n')
         self.assertEqual((ours / '.github/workflows/issue-triage.md').read_text(encoding='utf-8'),
                          'Fork-owned triage\n')
+        self.assertEqual((ours / 'main.py').read_text(encoding='utf-8'), updated['main.py'])
         self.assertEqual((ours / 'src.py').read_text(encoding='utf-8'),
                          "value = 'new upstream functionality'\n")
         unresolved = subprocess.run(['git', '-C', str(ours), 'diff', '--name-only', '--diff-filter=U'],

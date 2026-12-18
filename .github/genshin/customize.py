@@ -70,9 +70,10 @@ def resolve_merge(root):
     """Resolve conflicts with explicit ownership rules for the fork.
 
     Keep the fork's README and workflows.  Upstream owns game and framework
-    settings in ``config.py``; ``customize`` restores branding afterwards.
-    Refuse any other conflict before changing files so source conflicts cannot
-    be hidden by an otherwise supported documentation or branding conflict.
+    settings in ``config.py`` and the application entry point in ``main.py``;
+    ``customize`` restores branding and runtime hooks afterwards.  Refuse any
+    other conflict before changing files so source conflicts cannot be hidden
+    by an otherwise supported documentation or branding conflict.
     """
     root = Path(root).resolve()
     result = subprocess.run(
@@ -80,12 +81,13 @@ def resolve_merge(root):
         capture_output=True, text=True, check=True,
     )
     conflicts = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    upstream_owned = {'config.py', 'main.py'}
     unsupported = [path for path in conflicts
-                   if path not in {'config.py', 'README.md'}
+                   if path not in upstream_owned | {'README.md'}
                    and not path.startswith('.github/workflows/')]
     if not conflicts or unsupported:
         raise RuntimeError(
-            'Automatic merge resolution only supports config.py, README.md and .github/workflows; '
+            'Automatic merge resolution only supports config.py, main.py, README.md and .github/workflows; '
             f'unresolved paths: {", ".join(conflicts) or "none"}'
         )
     retained = []
@@ -97,17 +99,18 @@ def resolve_merge(root):
         subprocess.run(['git', '-C', str(root), 'restore', '--source=HEAD',
                         '--staged', '--worktree', '--', *retained],
                        check=True, capture_output=True, text=True)
-    if 'config.py' in conflicts:
-        subprocess.run(['git', '-C', str(root), 'checkout', '--theirs', '--', 'config.py'],
+    upstream_files = [path for path in ('config.py', 'main.py') if path in conflicts]
+    if upstream_files:
+        subprocess.run(['git', '-C', str(root), 'checkout', '--theirs', '--', *upstream_files],
                        check=True, capture_output=True, text=True)
-        subprocess.run(['git', '-C', str(root), 'add', '--', 'config.py'],
+        subprocess.run(['git', '-C', str(root), 'add', '--', *upstream_files],
                        check=True, capture_output=True, text=True)
     remaining = subprocess.run(
         ['git', '-C', str(root), 'diff', '--name-only', '--diff-filter=U'],
         capture_output=True, text=True, check=True,
     ).stdout.strip()
     if remaining:
-        raise RuntimeError(f'Merge conflicts remain after resolving config.py: {remaining}')
+        raise RuntimeError(f'Merge conflicts remain after resolving supported files: {remaining}')
 
 
 def customize(root, version=None):
