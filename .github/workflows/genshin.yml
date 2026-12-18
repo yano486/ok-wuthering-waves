@@ -138,7 +138,16 @@ jobs:
           ACTIONS_RUNTIME_TOKEN: ''
           ACTIONS_ID_TOKEN_REQUEST_TOKEN: ''
         run: |
+          # The fork deliberately keeps its short private README. The
+          # upstream release-notes test requires upstream-only mirror links in
+          # README.md and does not exercise the application runtime or this
+          # fork's release flow, so exclude that metadata-only test file.
+          $excludedTests = @('test_generate_release_notes.py')
           foreach ($test in Get-ChildItem -LiteralPath tests -Filter '*.py') {
+            if ($excludedTests -contains $test.Name) {
+              Write-Host "Skipping fork-incompatible metadata test: $($test.Name)"
+              continue
+            }
             Write-Host "Running $($test.Name)"
             python -u run_test.py $test.FullName
             if ($LASTEXITCODE -ne 0) { throw "Upstream tests failed: $($test.Name)" }
