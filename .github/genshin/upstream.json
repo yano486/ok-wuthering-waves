@@ -1,5 +1,5 @@
 {
-  "upstream_tag": "v3.8.39",
-  "upstream_commit": "cf64d01b37d3ad32f794170e66f0d4f4200e237f",
-  "custom_tag": "Genshin-v3.8.39.1"
+  "upstream_tag": "v4.0.0",
+  "upstream_commit": "68e7547c291cb715e007c68c31f84222f7ac05cd",
+  "custom_tag": "Genshin-v4.0.0.1"
 }
