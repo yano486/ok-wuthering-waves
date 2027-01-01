@@ -5,6 +5,12 @@ if __name__ == '__main__':
     from genshin_updates import install_updates
 
     install_updates()
+    import sys
+
+    if sys.platform == 'darwin':
+        from src.macos_entry import main
+        sys.exit(main())
+
     import logging
     import pyappify
 
